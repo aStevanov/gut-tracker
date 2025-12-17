@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Gut Health Tracker</title>
+  <style>
+    :root { --bg:#0b0c10; --card:#14161f; --muted:#9aa3b2; --text:#eef1f7; --accent:#7aa2ff; --bad:#ff6b6b; --ok:#3ddc97; }
+    body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--text); }
+    header { padding:18px 16px; border-bottom:1px solid #222636; position:sticky; top:0; background:rgba(11,12,16,.92); backdrop-filter: blur(8px); }
+    header h1 { margin:0; font-size:18px; font-weight:700; }
+    header p { margin:6px 0 0; color:var(--muted); font-size:13px; }
+    main { padding:16px; max-width:1050px; margin:0 auto; display:grid; gap:14px; grid-template-columns: 1fr; }
+    @media (min-width: 920px){ main{ grid-template-columns: 420px 1fr; align-items:start; } }
+    .card { background:var(--card); border:1px solid #222636; border-radius:14px; padding:14px; }
+    .tabs { display:flex; gap:8px; flex-wrap:wrap; }
+    .tab { border:1px solid #2a3045; background:#0f111a; color:var(--text); padding:8px 10px; border-radius:999px; cursor:pointer; font-size:13px; }
+    .tab.active { border-color:var(--accent); box-shadow: 0 0 0 2px rgba(122,162,255,.15) inset; }
+    label { display:block; font-size:12px; color:var(--muted); margin:10px 0 6px; }
+    input, textarea, select { width:100%; box-sizing:border-box; border-radius:10px; border:1px solid #2a3045; background:#0f111a; color:var(--text); padding:10px; font-size:14px; }
+    textarea { min-height:70px; resize:vertical; }
+    .row { display:grid; gap:10px; grid-template-columns: 1fr; }
+    @media (min-width: 520px){ .row.two{ grid-template-columns: 1fr 1fr; } .row.three{ grid-template-columns: 1fr 1fr 1fr; } }
+    .btns { display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
+    button { cursor:pointer; border-radius:10px; border:1px solid #2a3045; background:#0f111a; color:var(--text); padding:10px 12px; font-weight:600; }
+    button.primary { border-color:var(--accent); background:rgba(122,162,255,.12); }
+    button.danger { border-color:#4a2630; background:rgba(255,107,107,.12); color:#ffd6d6; }
+    .muted { color:var(--muted); font-size:12px; }
+    .list { display:flex; flex-direction:column; gap:10px; }
+    .item { padding:12px; border-radius:12px; border:1px solid #222636; background:#0f111a; }
+    .item header { position:unset; border:none; background:transparent; padding:0; }
+    .item h3 { margin:0; font-size:14px; }
+    .pill { display:inline-block; padding:4px 8px; border-radius:999px; border:1px solid #2a3045; font-size:12px; margin-right:6px; color:var(--muted); }
+    .pill.ok { border-color: rgba(61,220,151,.35); color: rgba(61,220,151,.95); }
+    .pill.bad { border-color: rgba(255,107,107,.35); color: rgba(255,107,107,.95); }
+    .split { display:grid; gap:14px; grid-template-columns: 1fr; }
+    @media (min-width: 920px){ .split{ grid-template-columns: 1.15fr .85fr; } }
+    .kpi { display:grid; gap:10px; grid-template-columns: repeat(3, 1fr); }
+    .kpi .box { background:#0f111a; border:1px solid #222636; border-radius:12px; padding:10px; }
+    .kpi .box .num { font-size:20px; font-weight:800; margin-top:4px; }
+    .small { font-size:12px; color:var(--muted); }
+    .warn { color:#ffd6d6; }
+    .oktxt { color:#c9ffe9; }
+    .hr { height:1px; background:#222636; margin:12px 0; }
+    .tag { display:inline-block; padding:4px 8px; border-radius:10px; border:1px dashed #2a3045; font-size:12px; margin:4px 6px 0 0; color:var(--muted); }
+    .right { display:flex; gap:8px; align-items:center; justify-content:flex-end; flex-wrap:wrap; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Gut Health Tracker</h1>
+  <p>Track meals, symptoms, and bowel movements. Data stays on this device (localStorage). Export CSV anytime.</p>
+</header>
+
+<main>
+  <!-- LEFT: Entry forms -->
+  <section class="card" id="entryCard">
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="meal" aria-selected="true">Meal</button>
+      <button class="tab" data-tab="symptom" aria-selected="false">Symptom</button>
+      <button class="tab" data-tab="bm" aria-selected="false">Bowel movement</button>
+    </div>
+
+    <div id="tab-meal" class="tabpane">
+      <label>Date & time</label>
+      <input id="meal-dt" type="datetime-local" />
+
+      <div class="row two">
+        <div>
+          <label>Meal type</label>
+          <select id="meal-type">
+            <option>Breakfast</option><option>Lunch</option><option>Dinner</option><option>Snack</option><option>Drink</option>
+          </select>
+        </div>
+        <div>
+          <label>Location (optional)</label>
+          <input id="meal-loc" placeholder="Home, cafe, etc." />
+        </div>
+      </div>
+
+      <label>What did you eat/drink?</label>
+      <textarea id="meal-food" placeholder="e.g., sourdough toast, eggs, coffee with milk"></textarea>
+
+      <label>Ingredients / tags (comma separated)</label>
+      <input id="meal-tags" placeholder="e.g., dairy, wheat, coffee, onion, garlic, spicy" />
+
+      <label>Notes (optional)</label>
+      <textarea id="meal-notes" placeholder="Portion size, new food, stress, rushed eating, etc."></textarea>
+
+      <div class="btns">
+        <button class="primary" id="add-meal">Add meal</button>
+        <span class="muted">Tip: tags help find patterns (e.g. dairy, coffee, wheat).</span>
+      </div>
+    </div>
+
+    <div id="tab-symptom" class="tabpane" style="display:none">
+      <label>Date & time</label>
+      <input id="sym-dt" type="datetime-local" />
+
+      <div class="row two">
+        <div>
+          <label>Symptom</label>
+          <select id="sym-type">
+            <option>Bloating</option>
+            <option>Gas</option>
+            <option>Urgency</option>
+            <option>Loose stool</option>
+            <option>Nausea</option>
+            <option>Reflux</option>
+            <option>Fatigue</option>
+            <option>Brain fog</option>
+            <option>Headache</option>
+            <option>Skin flare</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div>
+          <label>Severity (0–10)</label>
+          <input id="sym-sev" type="number" min="0" max="10" value="4" />
+        </div>
+      </div>
+
+      <label>Notes (optional)</label>
+      <textarea id="sym-notes" placeholder="What was happening? Any suspected trigger?"></textarea>
+
+      <div class="btns">
+        <button class="primary" id="add-sym">Add symptom</button>
+        <span class="muted">Tip: logging fatigue helps spot links with sleep + meals.</span>
+      </div>
+    </div>
+
+    <div id="tab-bm" class="tabpane" style="display:none">
+      <label>Date & time</label>
+      <input id="bm-dt" type="datetime-local" />
+
+      <div class="row three">
+        <div>
+          <label>Bristol stool scale (1–7)</label>
+          <select id="bm-bristol">
+            <option value="1">1 (hard lumps)</option>
+            <option value="2">2 (lumpy sausage)</option>
+            <option value="3">3 (cracked sausage)</option>
+            <option value="4" selected>4 (smooth/soft)</option>
+            <option value="5">5 (soft blobs)</option>
+            <option value="6">6 (mushy)</option>
+            <option value="7">7 (watery)</option>
+          </select>
+        </div>
+        <div>
+          <label>Urgency</label>
+          <select id="bm-urg">
+            <option>None</option><option>Mild</option><option>Moderate</option><option>High</option>
+          </select>
+        </div>
+        <div>
+          <label>Frequency today (so far)</label>
+          <input id="bm-freq" type="number" min="0" max="20" value="1" />
+        </div>
+      </div>
+
+      <div class="row two">
+        <div>
+          <label>Blood?</label>
+          <select id="bm-blood">
+            <option>No</option><option>Yes</option>
+          </select>
+        </div>
+        <div>
+          <label>Mucus?</label>
+          <select id="bm-mucus">
+            <option>No</option><option>Yes</option>
+          </select>
+        </div>
+      </div>
+
+      <label>Notes (optional)</label>
+      <textarea id="bm-notes" placeholder="Colour, smell, incomplete emptying, etc."></textarea>
+
+      <div class="btns">
+        <button class="primary" id="add-bm">Add bowel movement</button>
+        <span class="muted">Bristol 6–7 + urgency can be useful to track alongside meals.</span>
+      </div>
+    </div>
+
+    <div class="hr"></div>
+
+    <div class="right">
+      <button id="export">Export CSV</button>
+      <button id="backup">Download JSON backup</button>
+      <button class="danger" id="wipe">Clear all data</button>
+    </div>
+    <p class="muted" style="margin:10px 0 0">
+      If you have blood in stool, weight loss, fevers, or night-time diarrhoea, get medical advice promptly.
+    </p>
+  </section>
+
+  <!-- RIGHT: History + patterns -->
+  <section class="split">
+    <section class="card">
+      <div class="row two">
+        <div>
+          <label>Filter by tag (e.g. dairy, coffee)</label>
+          <input id="filter-tag" placeholder="type a tag and press Enter" />
+        </div>
+        <div>
+          <label>Time window</label>
+          <select id="filter-days">
+            <option value="7">Last 7 days</option>
+            <option value="14" selected>Last 14 days</option>
+            <option value="30">Last 30 days</option>
+            <option value="365">Last year</option>
+            <option value="9999">All time</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="btns" style="margin-top:10px">
+        <button id="clear-filter">Clear filter</button>
+        <span class="muted">History updates automatically.</span>
+      </div>
+
+      <div class="hr"></div>
+      <div id="history" class="list"></div>
+    </section>
+
+    <section class="card">
+      <h2 style="margin:0 0 6px; font-size:16px;">Patterns (quick view)</h2>
+      <p class="muted" style="margin:0 0 10px;">Simple “what seems associated with worse stools/symptoms” over the selected window.</p>
+
+      <div class="kpi">
+        <div class="box">
+          <div class="small">Entries</div>
+          <div class="num" id="kpi-entries">0</div>
+        </div>
+        <div class="box">
+          <div class="small">Avg Bristol</div>
+          <div class="num" id="kpi-bristol">–</div>
+        </div>
+        <div class="box">
+          <div class="small">Avg fatigue</div>
+          <div class="num" id="kpi-fatigue">–</div>
+        </div>
+      </div>
+
+      <div class="hr"></div>
+
+      <div>
+        <div class="small">Top tags before Bristol 6–7 (within 24h)</div>
+        <div id="tag-bad" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="hr"></div>
+
+      <div>
+        <div class="small">Top tags before fatigue ≥ 6 (within 24h)</div>
+        <div id="tag-fatigue" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="hr"></div>
+      <p class="muted" style="margin:0">
+        This is not medical diagnosis — it’s a pattern-finder to help you notice triggers and discuss them with a GP/dietitian.
+      </p>
+    </section>
+  </section>
+</main>
+
+<script>
+  // ---------- Data model ----------
+  const KEY = "gut_tracker_v1";
+  /** @type {{id:string, kind:'meal'|'symptom'|'bm', dt:string, data:any}[]} */
+  let entries = [];
+
+  function uid() { return Math.random().toString(16).slice(2) + Date.now().toString(16); }
+  function nowLocalISOForInput() {
+    const d = new Date();
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(0,16);
+  }
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      entries = raw ? JSON.parse(raw) : [];
+    } catch { entries = []; }
+  }
+  function save() { localStorage.setItem(KEY, JSON.stringify(entries)); }
+  function addEntry(kind, dt, data) {
+    entries.unshift({ id: uid(), kind, dt, data });
+    save();
+    renderAll();
+  }
+  function delEntry(id) {
+    entries = entries.filter(e => e.id !== id);
+    save();
+    renderAll();
+  }
+
+  // ---------- UI helpers ----------
+  const $ = sel => document.querySelector(sel);
+  const historyEl = $("#history");
+  const filterTagEl = $("#filter-tag");
+  const filterDaysEl = $("#filter-days");
+  let activeTag = "";
+
+  function withinDays(dtISO, days) {
+    if (days >= 9999) return true;
+    const dt = new Date(dtISO);
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - days);
+    return dt >= cutoff;
+  }
+
+  function esc(s){ return (s ?? "").toString().replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function fmt(dtISO) {
+    const d = new Date(dtISO);
+    return d.toLocaleString(undefined, { weekday:'short', year:'numeric', month:'short', day:'2-digit', hour:'2-digit', minute:'2-digit' });
+  }
+
+  function mealTags(entry){
+    if (entry.kind !== 'meal') return [];
+    const raw = entry.data.tags || "";
+    return raw.split(",").map(t => t.trim().toLowerCase()).filter(Boolean);
+  }
+
+  function renderHistory() {
+    const days = Number(filterDaysEl.value);
+    const tag = activeTag;
+    const filtered = entries.filter(e => withinDays(e.dt, days))
+      .filter(e => {
+        if (!tag) return true;
+        if (e.kind === 'meal') return mealTags(e).includes(tag);
+        // allow symptom/bm to show even when filtering by tag (so you can see outcomes)
+        return true;
+      });
+
+    historyEl.innerHTML = filtered.length ? "" : `<div class="muted">No entries yet. Add a meal, symptom, or bowel movement.</div>`;
+
+    for (const e of filtered) {
+      let title = "";
+      let body = "";
+      let pills = [];
+
+      if (e.kind === "meal") {
+        title = `${e.data.type} • ${fmt(e.dt)}`;
+        const tags = mealTags(e).map(t => `<span class="tag">${esc(t)}</span>`).join("");
+        body = `<div class="muted">${esc(e.data.location || "")}</div>
+                <div style="margin-top:6px">${esc(e.data.food)}</div>
+                ${e.data.notes ? `<div class="muted" style="margin-top:6px">${esc(e.data.notes)}</div>` : ""}
+                <div style="margin-top:6px">${tags}</div>`;
+        pills.push(`<span class="pill ok">meal</span>`);
+      }
+
+      if (e.kind === "symptom") {
+        title = `${esc(e.data.type)} • ${fmt(e.dt)}`;
+        const sev = Number(e.data.sev);
+        const sevClass = sev >= 6 ? "bad" : (sev >= 3 ? "" : "ok");
+        pills.push(`<span class="pill ${sevClass}">severity ${sev}</span>`);
+        pills.push(`<span class="pill">symptom</span>`);
+        body = `${e.data.notes ? `<div class="muted">${esc(e.data.notes)}</div>` : `<div class="muted">No notes</div>`}`;
+      }
+
+      if (e.kind === "bm") {
+        title = `Bowel movement • ${fmt(e.dt)}`;
+        const br = Number(e.data.bristol);
+        const brClass = br >= 6 ? "bad" : (br === 4 ? "ok" : "");
+        pills.push(`<span class="pill ${brClass}">Bristol ${br}</span>`);
+        if (e.data.urgency && e.data.urgency !== "None") pills.push(`<span class="pill bad">${esc(e.data.urgency)} urgency</span>`);
+        if (e.data.blood === "Yes") pills.push(`<span class="pill bad">blood</span>`);
+        if (e.data.mucus === "Yes") pills.push(`<span class="pill">mucus</span>`);
+        body = `<div class="muted">Frequency today: ${esc(e.data.freq)}</div>
+                ${e.data.notes ? `<div class="muted" style="margin-top:6px">${esc(e.data.notes)}</div>` : ""}`;
+      }
+
+      historyEl.insertAdjacentHTML("beforeend", `
+        <div class="item">
+          <header>
+            <h3>${title}</h3>
+            <div style="margin-top:8px">${pills.join("")}</div>
+          </header>
+          <div style="margin-top:10px">${body}</div>
+          <div class="right" style="margin-top:10px">
+            <button data-del="${e.id}" class="danger">Delete</button>
+          </div>
+        </div>
+      `);
+    }
+
+    historyEl.querySelectorAll("button[data-del]").forEach(btn => {
+      btn.addEventListener("click", () => delEntry(btn.getAttribute("data-del")));
+    });
+  }
+
+  function computePatterns() {
+    const days = Number(filterDaysEl.value);
+    const windowEntries = entries.filter(e => withinDays(e.dt, days));
+
+    $("#kpi-entries").textContent = windowEntries.length.toString();
+
+    const bms = windowEntries.filter(e => e.kind === "bm");
+    const brAvg = bms.length ? (bms.reduce((a,e)=>a+Number(e.data.bristol),0)/bms.length).toFixed(1) : "–";
+    $("#kpi-bristol").textContent = brAvg;
+
+    const fatigue = windowEntries.filter(e => e.kind === "symptom" && e.data.type === "Fatigue");
+    const fatAvg = fatigue.length ? (fatigue.reduce((a,e)=>a+Number(e.data.sev),0)/fatigue.length).toFixed(1) : "–";
+    $("#kpi-fatigue").textContent = fatAvg;
+
+    // Tag correlations: meals within 24h before Bristol 6–7
+    const meals = windowEntries.filter(e => e.kind === "meal");
+    const badBM = bms.filter(e => Number(e.data.bristol) >= 6);
+
+    const tagCountBad = countTagsBefore(meals, badBM, 24*60*60*1000);
+    renderTagCounts("#tag-bad", tagCountBad);
+
+    const badFatigue = windowEntries.filter(e => e.kind === "symptom" && e.data.type === "Fatigue" && Number(e.data.sev) >= 6);
+    const tagCountFat = countTagsBefore(meals, badFatigue, 24*60*60*1000);
+    renderTagCounts("#tag-fatigue", tagCountFat);
+  }
+
+  function countTagsBefore(meals, outcomes, msWindow) {
+    const counts = new Map();
+    for (const out of outcomes) {
+      const outT = new Date(out.dt).getTime();
+      const start = outT - msWindow;
+      for (const m of meals) {
+        const mt = new Date(m.dt).getTime();
+        if (mt >= start && mt <= outT) {
+          for (const t of mealTags(m)) counts.set(t, (counts.get(t) || 0) + 1);
+        }
+      }
+    }
+    // Convert to sorted array
+    return [...counts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,12);
+  }
+
+  function renderTagCounts(sel, arr){
+    const el = $(sel);
+    if (!arr.length) {
+      el.innerHTML = `<div class="muted">Not enough data yet. Add tags to meals and keep logging.</div>`;
+      return;
+    }
+    el.innerHTML = arr.map(([t,n]) => `<span class="tag">${esc(t)} <span class="muted">×${n}</span></span>`).join("");
+  }
+
+  function renderAll(){ renderHistory(); computePatterns(); }
+
+  // ---------- Tabs ----------
+  document.querySelectorAll(".tab").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      const tab = btn.dataset.tab;
+      ["meal","symptom","bm"].forEach(t => {
+        document.getElementById(`tab-${t}`).style.display = (t === tab) ? "" : "none";
+      });
+    });
+  });
+
+  // ---------- Add entry handlers ----------
+  function initDefaults() {
+    $("#meal-dt").value = nowLocalISOForInput();
+    $("#sym-dt").value = nowLocalISOForInput();
+    $("#bm-dt").value = nowLocalISOForInput();
+  }
+
+  $("#add-meal").addEventListener("click", () => {
+    const dt = $("#meal-dt").value || nowLocalISOForInput();
+    const data = {
+      type: $("#meal-type").value,
+      location: $("#meal-loc").value.trim(),
+      food: $("#meal-food").value.trim(),
+      tags: $("#meal-tags").value.trim(),
+      notes: $("#meal-notes").value.trim()
+    };
+    if (!data.food) return alert("Please enter what you ate/drank.");
+    addEntry("meal", dt, data);
+    $("#meal-food").value = ""; $("#meal-notes").value = "";
+    initDefaults();
+  });
+
+  $("#add-sym").addEventListener("click", () => {
+    const dt = $("#sym-dt").value || nowLocalISOForInput();
+    const data = {
+      type: $("#sym-type").value,
+      sev: Number($("#sym-sev").value || 0),
+      notes: $("#sym-notes").value.trim()
+    };
+    addEntry("symptom", dt, data);
+    $("#sym-notes").value = "";
+    initDefaults();
+  });
+
+  $("#add-bm").addEventListener("click", () => {
+    const dt = $("#bm-dt").value || nowLocalISOForInput();
+    const data = {
+      bristol: Number($("#bm-bristol").value),
+      urgency: $("#bm-urg").value,
+      freq: Number($("#bm-freq").value || 0),
+      blood: $("#bm-blood").value,
+      mucus: $("#bm-mucus").value,
+      notes: $("#bm-notes").value.trim()
+    };
+    addEntry("bm", dt, data);
+    $("#bm-notes").value = "";
+    initDefaults();
+  });
+
+  // ---------- Filter ----------
+  filterTagEl.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      activeTag = filterTagEl.value.trim().toLowerCase();
+      renderAll();
+    }
+  });
+
+  $("#clear-filter").addEventListener("click", () => {
+    activeTag = "";
+    filterTagEl.value = "";
+    renderAll();
+  });
+
+  filterDaysEl.addEventListener("change", renderAll);
+
+  // ---------- Export ----------
+  function toCSV(rows) {
+    const escCSV = v => {
+      const s = (v ?? "").toString();
+      if (/[,"\n]/.test(s)) return `"${s.replace(/"/g,'""')}"`;
+      return s;
+    };
+    const headers = Object.keys(rows[0] || {a:1});
+    const lines = [headers.map(escCSV).join(",")];
+    for (const r of rows) lines.push(headers.map(h => escCSV(r[h])).join(","));
+    return lines.join("\n");
+  }
+
+  $("#export").addEventListener("click", () => {
+    if (!entries.length) return alert("No data to export yet.");
+    const flat = entries.map(e => ({
+      id: e.id,
+      kind: e.kind,
+      dt: e.dt,
+      meal_type: e.kind==="meal" ? e.data.type : "",
+      meal_location: e.kind==="meal" ? e.data.location : "",
+      meal_food: e.kind==="meal" ? e.data.food : "",
+      meal_tags: e.kind==="meal" ? e.data.tags : "",
+      symptom_type: e.kind==="symptom" ? e.data.type : "",
+      symptom_sev: e.kind==="symptom" ? e.data.sev : "",
+      bm_bristol: e.kind==="bm" ? e.data.bristol : "",
+      bm_urgency: e.kind==="bm" ? e.data.urgency : "",
+      bm_freq_today: e.kind==="bm" ? e.data.freq : "",
+      bm_blood: e.kind==="bm" ? e.data.blood : "",
+      bm_mucus: e.kind==="bm" ? e.data.mucus : "",
+      notes: e.data.notes || ""
+    }));
+    const csv = toCSV(flat);
+    const blob = new Blob([csv], {type:"text/csv;charset=utf-8"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "gut_tracker_export.csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  });
+
+  $("#backup").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(entries, null, 2)], {type:"application/json"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "gut_tracker_backup.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  });
+
+  $("#wipe").addEventListener("click", () => {
+    if (confirm("Delete all saved data from this browser?")) {
+      entries = [];
+      save();
+      renderAll();
+    }
+  });
+
+  // ---------- Init ----------
+  load();
+  initDefaults();
+  renderAll();
+</script>
+</body>
+</html>
